@@ -15,6 +15,19 @@ const openProjectConfig = {
   },
 };
 
+// OpenProject enforces HTTPS and redirects http:// requests. A redirected
+// POST is replayed as a GET by axios, which breaks write requests (e.g.
+// /work_packages/form) and previously led to lost custom field values.
+// Warn early; the missing-options guard below aborts before any writes.
+const openProjectHost = process.env.OPENPROJECT_HOST || "";
+if (openProjectHost && !/^https:\/\//i.test(openProjectHost)) {
+  console.warn(
+    `WARNING: OPENPROJECT_HOST is "${openProjectHost}" but OpenProject ` +
+      `requires HTTPS (http:// requests are redirected). Set it to ` +
+      `"https://..." to avoid failed or silently downgraded requests.`
+  );
+}
+
 const openProjectApi = axios.create(openProjectConfig);
 
 // Get the custom field ID from environment variable
@@ -812,6 +825,7 @@ async function getCustomFieldOptionsMap(customFieldIds, projectId, typeIds) {
   if (customFieldIds.length === 0) return optionsMap;
 
   const remaining = new Set(customFieldIds);
+  let successfulForms = 0;
 
   for (const typeId of typeIds) {
     if (remaining.size === 0) break;
@@ -828,6 +842,7 @@ async function getCustomFieldOptionsMap(customFieldIds, projectId, typeIds) {
         console.warn(`Could not retrieve work package form schema for type ${typeId}`);
         continue;
       }
+      successfulForms++;
 
       for (const fieldId of [...remaining]) {
         const key = `customField${fieldId}`;
@@ -855,6 +870,15 @@ async function getCustomFieldOptionsMap(customFieldIds, projectId, typeIds) {
         `Could not fetch options via form for type ${typeId}: ${error.message}`
       );
     }
+  }
+
+  if (Object.keys(optionsMap).length === 0 && successfulForms === 0) {
+    throw new Error(
+      `Could not resolve allowed values for any configured list custom field ` +
+        `[${[...remaining].join(", ")}] because no form schema could be fetched. ` +
+        `Aborting before writing to avoid clearing existing values. Check ` +
+        `OPENPROJECT_HOST (must use https://) and the API credentials.`
+    );
   }
 
   for (const fieldId of remaining) {

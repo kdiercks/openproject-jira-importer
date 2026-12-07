@@ -668,17 +668,22 @@ function buildCustomFieldPayload(issue, mappings, userMapping, cfOptionsMap) {
         let val = extractJiraValue(jiraValue);
         if (val !== null && val !== undefined) {
           if (m.values && m.values[val]) val = m.values[val];
-          if (options && options[val]) {
+          if (!options) {
+            console.warn(
+              `  ${key}: no option map available — skipping so the existing ` +
+                `value is not cleared`
+            );
+            break;
+          }
+          if (options[val]) {
             if (!fields._links) fields._links = {};
             fields._links[key] = { href: options[val] };
-          } else if (options) {
+          } else {
             console.warn(
               `  ${key}: value "${val}" not found among available options ` +
-                `[${Object.keys(options).join(", ")}] — falling back to string`
+                `[${Object.keys(options).join(", ")}] — skipping so the ` +
+                `existing value is not cleared`
             );
-            fields[key] = String(val);
-          } else {
-            fields[key] = String(val);
           }
         }
         break;
@@ -689,23 +694,26 @@ function buildCustomFieldPayload(issue, mappings, userMapping, cfOptionsMap) {
           const mapped = m.values
             ? vals.map((v) => m.values[v] || v)
             : vals;
-          if (options) {
-            const hrefs = mapped
-              .map((v) => options[v] ? { href: options[v] } : null)
-              .filter(Boolean);
-            if (hrefs.length > 0) {
-              if (!fields._links) fields._links = {};
-              fields._links[key] = hrefs;
-            }
-            const unmatched = mapped.filter((v) => !options[v]);
-            if (unmatched.length > 0) {
-              console.warn(
-                `  ${key}: values [${unmatched.join(", ")}] not found among available options ` +
-                  `[${Object.keys(options).join(", ")}]`
-              );
-            }
-          } else {
-            fields[key] = mapped;
+          if (!options) {
+            console.warn(
+              `  ${key}: no option map available — skipping so the existing ` +
+                `value is not cleared`
+            );
+            break;
+          }
+          const hrefs = mapped
+            .map((v) => options[v] ? { href: options[v] } : null)
+            .filter(Boolean);
+          if (hrefs.length > 0) {
+            if (!fields._links) fields._links = {};
+            fields._links[key] = hrefs;
+          }
+          const unmatched = mapped.filter((v) => !options[v]);
+          if (unmatched.length > 0) {
+            console.warn(
+              `  ${key}: values [${unmatched.join(", ")}] not found among available options ` +
+                `[${Object.keys(options).join(", ")}]`
+            );
           }
         }
         break;

@@ -22,7 +22,7 @@ module.exports = [
   {
     jiraField: "customfield_10235",
     openProjectField: 17,
-    type: "multi_list",
+    type: "list",
   },
   {
     jiraField: "customfield_10232",
